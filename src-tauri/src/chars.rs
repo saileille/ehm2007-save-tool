@@ -1,4 +1,4 @@
-// Character conversion.
+/// Character conversion.
 
 use std::{collections::HashMap, str::{Utf8Error, from_utf8}};
 
@@ -25,6 +25,7 @@ lazy_static! {
         (193, Vec::from([195, 129])),  // Á
         (196, Vec::from([195, 132])),  // Ä
         (197, Vec::from([195, 133])),  // Å
+        (199, Vec::from([195, 135])),  // Ç
         (201, Vec::from([195, 137])),  // É
         (205, Vec::from([195, 141])),  // Í
         (206, Vec::from([195, 142])),  // Î
@@ -68,7 +69,7 @@ lazy_static! {
     ]);
 }
 
-// Convert a vector of bytes to a string.
+/// Convert a vector of bytes to a string.
 pub fn bytes_to_string(bytes: &[u8]) -> Result<String, Utf8Error> {
     let mut converted_bytes = Vec::new();
 
@@ -95,7 +96,7 @@ pub fn bytes_to_string(bytes: &[u8]) -> Result<String, Utf8Error> {
     }
 }
 
-// Get a simple string for debugging purposes.
+/// Get a simple string for debugging purposes.
 pub fn bytes_to_string_debug(bytes: &[u8]) -> String {
     let mut chars = Vec::new();
     for byte in bytes {

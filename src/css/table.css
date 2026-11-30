@@ -3,7 +3,11 @@ table {
 }
 
 #headers > th {
+    -webkit-user-select: none;
     user-select: none;
+    writing-mode: vertical-lr;
+    transform: rotate(180deg);
+    text-align: left;
 }
 
 #headers > th:hover {

@@ -1,4 +1,4 @@
-// Data types for storing human-readable values.
+/// Data types for storing human-readable values.
 pub mod arena;
 pub mod city;
 pub mod club;
@@ -21,7 +21,7 @@ pub mod staff_preferences;
 pub mod stage_name;
 pub mod state_province;
 
-use std::{cmp::Ordering, collections::HashMap, i16, io::Cursor, mem};
+use std::{cmp::Ordering, collections::HashMap, io::Cursor, mem};
 
 use binread::BinRead;
 use tauri::webview::cookie::time::util::is_leap_year;
@@ -44,7 +44,7 @@ static REAL_SHORT_TEXT_LENGTH: u8 = 6;
 static THREE_LETTER_TEXT_LENGTH: u8 = 4;
 static SIX_LETTER_TEXT_LENGTH: u8 = 7;
 
-// Everything.
+/// Everything.
 #[derive(Default, Clone)]
 pub struct Data {
     pub _header: Option<Header>,
@@ -78,7 +78,7 @@ pub struct Data {
     drafts: HashMap<i32, Draft>,
     stage_names: HashMap<i32, StageName>,
 
-    // Undecoded parts of the save file.
+    /// Undecoded parts of the save file.
     pub binaries: HashMap<String, Vec<u8>>,
 
     // The order in which the entries should be saved.
@@ -107,18 +107,26 @@ pub struct Data {
     order_drafts: Vec<i32>,
     order_stage_names: Vec<i32>,
 
-    // The best attribute scores in the database.
+    /// The best goalkeeper attribute score in the database.
     pub best_gk: usize,
+    /// The best defender attribute score in the database.
     pub best_d: usize,
+    /// The best winger attribute score in the database.
     pub best_w: usize,
+    /// The best centre attribute score in the database.
     pub best_c: usize,
+    /// The best current ability in the database.
     pub best_ca: i16,
 
-    // The worst attribute in the database.
+    /// The worst goalkeeper attribute score in the database.
     pub worst_gk: usize,
+    /// The worst defender attribute score in the database.
     pub worst_d: usize,
+    /// The worst winger attribute score in the database.
     pub worst_w: usize,
+    /// The worst centre attribute score in the database.
     pub worst_c: usize,
+    /// The worst current ability in the database.
     pub worst_ca: i16,
 }
 
@@ -149,7 +157,7 @@ impl Data {
         return data;
     }
 
-    // Get a save file of the data.
+    /// Get a save file of the data.
     pub fn _save_file(&mut self) -> Vec<u8> {
         // Encode all save data.
         let mut encoded = self.binaries.clone();
@@ -379,8 +387,8 @@ impl Data {
         return bin;
     }
 
-    // Determine what the in-game date could be.
-    // NOTE: Human managers created after the game start have birthday-age ratio as if they were created at game start.
+    /// Determine what the in-game date could be.
+    /// NOTE: Human managers created after the game start have birthday-age ratio as if they were created at game start.
     pub fn calculate_ingame_date(&mut self) {
         self.date_range[0] = SIDate { day: i16::MIN, year: i16::MIN, b_is_leap_year: 0 };
         self.date_range[1] = SIDate { day: i16::MAX, year: i16::MAX, b_is_leap_year: 0 };
@@ -389,27 +397,10 @@ impl Data {
             let (min_date, max_date) = staff.dates_with_this_age();
             if min_date > self.date_range[0] && min_date <= self.date_range[1] {
                 self.date_range[0] = min_date;
-
-                println!(
-                    "{} - {}\n{}, {}, {}\n",
-                    self.date_range[0].to_string(),
-                    self.date_range[1].to_string(),
-                    staff.full_name(self),
-                    staff.age,
-                    staff.date_of_birth.to_string(),
-                );
             }
+
             if max_date < self.date_range[1] && max_date >= self.date_range[0] {
                 self.date_range[1] = max_date;
-
-                println!(
-                    "{} - {}\n{}, {}, {}\n",
-                    self.date_range[0].to_string(),
-                    self.date_range[1].to_string(),
-                    staff.full_name(self),
-                    staff.age,
-                    staff.date_of_birth.to_string(),
-                );
             }
 
             // The date has been determined when the dates are equal.
@@ -417,11 +408,9 @@ impl Data {
                  break;
             }
         }
-
-        println!("\n");
     }
 
-    // Calculate the best and the worst player ratings the save file has.
+    /// Calculate the best and the worst player ratings the save file has.
     pub fn calculate_rating_boundaries(&mut self) {
         for person in self.staff.values() {
             let p = person.player_data(&self);
@@ -520,7 +509,7 @@ impl SIDate {
         return date;
     }
 
-    // Get an instance from year, month and day.
+    /// Get an instance from year, month and day.
     fn _new_from_date(year: i16, month: u8, month_day: u8) -> Self {
         let days_in_february = if is_leap_year(year as i32) { 29 } else { 28 };
         let mut day = 0;
@@ -537,12 +526,12 @@ impl SIDate {
         return Self { year, day, b_is_leap_year: 0 };
     }
 
-    // SI bullshit.
+    /// SI bullshit.
     fn _is_leap_year_si(&self) -> bool {
         return self.b_is_leap_year != 0;
     }
 
-    // Actual leap year.
+    /// Actual leap year.
     fn is_leap_year(&self) -> bool {
         return is_leap_year(self.year as i32);
     }
@@ -571,12 +560,12 @@ impl SIDate {
         );
     }
 
-    // Get days since the default (1.2.1900).
+    /// Get days since the default (1.2.1900).
     fn _to_days(&self) -> usize {
         return self._days_between(Self::default());
     }
 
-    // Get the year, month and day of the date.
+    /// Get the year, month and day of the date.
     pub fn to_year_month_day(&self) -> (i16, u8, u8) {
         let february_days = if self.is_leap_year() { 29 } else { 28 };
         let mut days = self.day;
@@ -600,7 +589,7 @@ impl SIDate {
         return (self.year, month, days as u8 + 1);
     }
 
-    // Get days between this date and another. This date must be more recent.
+    /// Get days between this date and another. This date must be more recent.
     fn _days_between(&self, other: Self) -> usize {
         // Add days from the earlier date's year.
         let mut days = match is_leap_year(other.year as i32) {
@@ -621,7 +610,7 @@ impl SIDate {
         return days;
     }
 
-    // Add this many years to the date. Negative years subtract.
+    /// Add this many years to the date. Negative years subtract.
     fn _add_years(&mut self, years: i16) {
         self.year += years as i16;
 
@@ -630,7 +619,7 @@ impl SIDate {
         }
     }
 
-    // Add this many days to the date. Negative values subtract.
+    /// Add this many days to the date. Negative values subtract.
     fn add_days(&mut self, mut days: isize) {
         // Starting from the 1st of January because it is easier.
         days += self.day as isize;
@@ -665,7 +654,7 @@ impl SIDate {
     }
 }
 
-// Convert an attribute from save file to in-game.
+/// Convert an attribute from save file to in-game.
 pub fn convert_attribute(current_ability: i16, attribute: i8) -> i8 {
     let ca_chart = ATTRIBUTE_CHART.get(&current_ability).unwrap();
 

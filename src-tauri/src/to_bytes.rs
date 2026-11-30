@@ -1,10 +1,10 @@
-// Stuffen staffen (made with Claude).
+/// Stuffen staffen (made with Claude).
 pub trait _NumToBytes {
     type Bytes: AsRef<[u8]>;
     fn to_le_bytes(self) -> Self::Bytes;
 }
 
-// Implement for common integer types
+/// Implement for common integer types
 impl _NumToBytes for u8 {
     type Bytes = [u8; 1];
     fn to_le_bytes(self) -> [u8; 1] {

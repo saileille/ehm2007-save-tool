@@ -1,4 +1,4 @@
-// The player view.
+/// The player view.
 
 use serde::Serialize;
 use serde_json::json;
@@ -7,6 +7,7 @@ use crate::data::{self, Data, staff::Staff};
 
 #[derive(Default, Serialize)]
 pub struct Player {
+    pub visible: bool,
     pub columns: Vec<serde_json::Value>,
     pub forename: String,
     pub surname: String,
@@ -17,6 +18,7 @@ pub struct Player {
 impl Player {
     pub fn add_column(&mut self, data: &Data, counter: usize, header: &str, s: &Staff, p: &data::player::Player) {
         self.columns.push(match header {
+            "" => json!(""),
             "Random" => json!(counter),
             "Name" => json!(s.full_name(data)),
             "Nation" => json!(s.nation_name(data)),
@@ -33,6 +35,12 @@ impl Player {
             "LW Rating" => json!(s.lw_rating(data)),
             "C Rating" => json!(s.c_rating(data)),
             "RW Rating" => json!(s.rw_rating(data)),
+            "GK CA Rating" => json!(&s.gk_ca_rating(data)),
+            "LD CA Rating" => json!(&s.ld_ca_rating(data)),
+            "RD CA Rating" => json!(&s.rd_ca_rating(data)),
+            "LW CA Rating" => json!(&s.lw_ca_rating(data)),
+            "C CA Rating" => json!(&s.c_ca_rating(data)),
+            "RW CA Rating" => json!(&s.rw_ca_rating(data)),
             "Adaptability" => json!(s.adaptability),
             "Ambition" => json!(s.ambition),
             "Determination" => json!(s.determination),

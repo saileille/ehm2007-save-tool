@@ -83,7 +83,7 @@ impl Player {
         return Ok(());
     }
 
-    // Get the positions of the player as a vector.
+    /// Get the positions of the player as a vector.
     pub fn position_vec(&self) -> Vec<u8> {
         let mut positions = Vec::from([
             (0, self.goaltender),
@@ -234,7 +234,7 @@ impl Player {
         return convert_attribute(self.current_ability, attribute);
     }
 
-    // Get the rating of a player.
+    /// Get the rating of a player.
     pub fn rating(&self, _data: &Data, score: usize, low: usize, high: usize) -> f64 {
         let attribute_rating = rating::stretch(score, low, high);
 
@@ -247,7 +247,7 @@ impl Player {
         return rating::restrict_minimum(attribute_rating * self.consistency_rating(), 0.01);
     }
 
-    // Get a 'consistency rating' for the player.
+    /// Get a 'consistency rating' for the player.
     fn consistency_rating(&self) -> f64 {
         let score = (self.consistency * 2) + self.important_matches + self.work_rate - 4;
         let perfect_score = (40 + 20 + 20 - 4) as f64;
@@ -255,7 +255,7 @@ impl Player {
         return rating::restrict_minimum(score as f64 / perfect_score, 0.5);
     }
 
-    // Get a position rating for the player.
+    /// Get a position rating for the player.
     pub fn position_rating(&self, mut position: i8) -> f64 {
         if position == 20 {
             return 1.0;
@@ -268,6 +268,6 @@ impl Player {
         let score = (position * 2) + self.versatility - 3;
         let perfect_score = (40 + 20 - 3) as f64;
 
-        return rating::restrict_minimum(score as f64 / perfect_score, 0.5);
+        return rating::restrict_minimum(score as f64 / perfect_score, 0.4);
     }
 }

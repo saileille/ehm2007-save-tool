@@ -1,14 +1,15 @@
-// Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 mod chars;
 mod globals;
 mod commands;
 mod data;
+mod filters;
 mod init;
 mod rating;
 mod research;
 mod to_bytes;
 mod views;
 
+use crate::filters::FilterSettings;
 use tauri::Manager as _;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -17,6 +18,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            app.manage(FilterSettings::new());
+
             // Research stuff here...
             // load_databases("D:/Programs/NHL Eastside Hockey Manager 2007/data/database");
             // let data = load_debug_bin("C:/Users/Aleksi/Documents/Sports Interactive/EHM 2007/games/test.sav");
@@ -39,6 +42,7 @@ pub fn run() {
             commands::get_clubs,
             commands::get_comps,
             commands::export_to_csv,
+            commands::load_filter_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

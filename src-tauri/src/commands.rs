@@ -3,34 +3,17 @@ use std::{fs::File, io::Write, sync::Mutex};
 use tauri::{AppHandle, Manager as _};
 use tauri_plugin_dialog::DialogExt as _;
 
-use crate::{data::Data, init::load_bin, views};
+use crate::{data::Data, filters::FilterSettings, init::load_bin, views};
 
 #[tauri::command]
-// Get the players in the save.
-pub fn fetch_players(
-    handle: AppHandle,
-    headers: Vec<String>,
-    birth_years: [i16; 2],
-    national_team_check: Option<bool>,
-    second_nationality_check: Option<bool>,
-    declared_check: Option<bool>,
-    include_nationalities: Vec<i32>,
-    exclude_nationalities: Vec<i32>,
-    include_clubs_contracted: Vec<i32>,
-    exclude_clubs_contracted: Vec<i32>,
-    include_clubs_playing: Vec<i32>,
-    exclude_clubs_playing: Vec<i32>,
-    include_comps_contracted: Vec<i32>,
-    exclude_comps_contracted: Vec<i32>,
-    include_comps_playing: Vec<i32>,
-    exclude_comps_playing: Vec<i32>,
-    include_nations_contracted: Vec<i32>,
-    exclude_nations_contracted: Vec<i32>,
-    include_nations_playing: Vec<i32>,
-    exclude_nations_playing: Vec<i32>,
-) -> Vec<views::player::Player> {
+/// Get the players in the save.
+pub fn fetch_players(handle: AppHandle, headers: Vec<String>, filter_settings: FilterSettings) -> Vec<views::player::Player> {
     let mutex = handle.state::<Mutex<Data>>();
     let data = mutex.lock().unwrap();
+
+    // Update the filter settings.
+    let old_filter_settings = handle.try_state::<Mutex<FilterSettings>>().unwrap();
+    *old_filter_settings.lock().unwrap() = filter_settings.clone();
 
     let mut counter = 0;
     let players: Vec<views::player::Player> = data.staff.iter()
@@ -41,27 +24,7 @@ pub fn fetch_players(
             }
 
             let player = player.unwrap();
-            if !person.check_player_filters(
-                &data,
-                birth_years,
-                national_team_check,
-                second_nationality_check,
-                declared_check,
-                &include_nationalities,
-                &exclude_nationalities,
-                &include_clubs_contracted,
-                &exclude_clubs_contracted,
-                &include_clubs_playing,
-                &exclude_clubs_playing,
-                &include_comps_contracted,
-                &exclude_comps_contracted,
-                &include_comps_playing,
-                &exclude_comps_playing,
-                &include_nations_contracted,
-                &exclude_nations_contracted,
-                &include_nations_playing,
-                &exclude_nations_playing,
-            ) {
+            if !person.check_player_filters(&data, &filter_settings) {
                 return None
             }
 
@@ -75,7 +38,7 @@ pub fn fetch_players(
 }
 
 #[tauri::command]
-// Get the possible ingame dates.
+/// Get the possible ingame dates.
 pub fn get_ingame_date(handle: AppHandle) -> [String; 2] {
     let data = handle.state::<Mutex<Data>>();
 
@@ -92,7 +55,7 @@ pub fn get_ingame_date(handle: AppHandle) -> [String; 2] {
 }
 
 #[tauri::command]
-// Load a save file. Return false if user cancelled.
+/// Load a save file. Return false if user cancelled.
 pub fn load_save(handle: AppHandle) -> bool {
     let filepath = match handle
         .dialog()
@@ -119,7 +82,7 @@ pub fn load_save(handle: AppHandle) -> bool {
 }
 
 #[tauri::command]
-// Get all nations and their IDs.
+/// Get all nations and their IDs.
 pub fn get_nations(handle: AppHandle) -> Vec<(i32, String)> {
     let data = handle.state::<Mutex<Data>>();
 
@@ -131,7 +94,7 @@ pub fn get_nations(handle: AppHandle) -> Vec<(i32, String)> {
 }
 
 #[tauri::command]
-// Get all clubs and their IDs.
+/// Get all clubs and their IDs.
 pub fn get_clubs(handle: AppHandle) -> Vec<(i32, String)> {
     let data = handle.state::<Mutex<Data>>();
 
@@ -143,7 +106,7 @@ pub fn get_clubs(handle: AppHandle) -> Vec<(i32, String)> {
 }
 
 #[tauri::command]
-// Get all competitions and their IDs.
+/// Get all competitions and their IDs.
 pub fn get_comps(handle: AppHandle) -> Vec<(i32, String)> {
     let data = handle.state::<Mutex<Data>>();
 
@@ -155,7 +118,7 @@ pub fn get_comps(handle: AppHandle) -> Vec<(i32, String)> {
 }
 
 #[tauri::command]
-// Export the players to a CSV file.
+/// Export the players to a CSV file.
 pub fn export_to_csv(handle: AppHandle, headers: Vec<String>, players: Vec<Vec<String>>) {
     let filepath = match handle
         .dialog()
@@ -177,4 +140,22 @@ pub fn export_to_csv(handle: AppHandle, headers: Vec<String>, players: Vec<Vec<S
 
     let mut file = File::create(filepath.as_path().unwrap()).unwrap();
     file.write_all(string.join("\n").as_bytes()).unwrap();
+}
+
+#[tauri::command]
+/// Load the current filter settings or create them if they do not exist.
+pub fn load_filter_settings(handle: AppHandle) -> FilterSettings {
+    let filter_settings = handle.try_state::<Mutex<FilterSettings>>();
+    if filter_settings.is_none() {
+        let new_filter_settings = FilterSettings::new();
+        handle.manage(Mutex::new(new_filter_settings.clone()));
+        return new_filter_settings;
+    }
+
+    let filter_settings = filter_settings.unwrap();
+    let filter_settings = filter_settings.lock();
+    let filter_settings = filter_settings.unwrap();
+    let filter_settings = filter_settings.clone();
+
+    return filter_settings;
 }

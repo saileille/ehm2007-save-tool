@@ -55,12 +55,12 @@ impl FileIndex {
         return bytes;
     }
 
-    // Get the string of the name.
+    /// Get the string of the name.
     pub fn name(&self) -> String {
         return bytes_to_string(&self.b_name).unwrap();
     }
 
-    // Get the binary and a cursor for it.
+    /// Get the binary and a cursor for it.
     fn bin(&self, global_cursor: &mut Cursor<Vec<u8>>) -> Result<Cursor<Vec<u8>>, Error> {
         // Put the cursor where we need it.
         global_cursor.set_position(self.start_position as u64);
@@ -88,7 +88,7 @@ pub fn _load_debug_bin(path: &Path) -> Data {
     return load_bin(debug_path);
 }
 
-// Load the binary.
+/// Load the binary.
 pub fn load_bin(path: &Path) -> Data {
     let file = match File::open(path) {
         Ok(f) => f,
@@ -114,7 +114,7 @@ pub fn load_save(mut file: File) -> Data {
     return data;
 }
 
-// Read file indexes.
+/// Read file indexes.
 pub fn read_file_indexes(cursor: &mut Cursor<Vec<u8>>, header: &Header) -> Vec<FileIndex> {
     let mut file_indexes = Vec::new();
     for _ in 0..header.files {
@@ -125,7 +125,7 @@ pub fn read_file_indexes(cursor: &mut Cursor<Vec<u8>>, header: &Header) -> Vec<F
     return file_indexes;
 }
 
-// Parse the files.
+/// Parse the files.
 pub fn parse_files(global_cursor: &mut Cursor<Vec<u8>>, data: &mut Data) {
     let file_indexes = data.file_indexes.clone();
 

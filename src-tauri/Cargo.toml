@@ -26,6 +26,7 @@ binread = "2"
 regex = "1"
 tauri-plugin-dialog = "2"
 lazy_static = "1"
+lz4 = "1"
 
 [profile.dev]
 incremental = true # Compile your binary in smaller steps.

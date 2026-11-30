@@ -1,4 +1,4 @@
-// Database parsing.
+/// Database parsing.
 
 use std::{
     fs::File,

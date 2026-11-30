@@ -4,7 +4,7 @@ use binread::{BinRead, Error};
 use regex::Regex;
 
 use crate::{
-    chars::bytes_to_string_debug, data::{Data, SIDate, city::City, club::Club, name::Name, nation::Nation, player::Player}, research::db, views
+    chars::bytes_to_string_debug, data::{Data, SIDate, city::City, club::Club, name::Name, nation::Nation, player::Player}, filters::FilterSettings, research::db, views
 };
 
 #[derive(BinRead, Clone, Default)]
@@ -299,7 +299,7 @@ impl Staff {
         format!("{} {}", self.forename(data), self.surname(data))
     }
 
-    // Get the nation the player has declared for, if one exists.
+    /// Get the nation the player has declared for, if one exists.
     fn declared_nation_id(&self) -> Option<i32> {
         if self.declared_nation == 0 {
             return None;
@@ -312,42 +312,21 @@ impl Staff {
         return Some(self.second_nation_id);
     }
 
-    pub fn check_player_filters(
-        &self,
-        data: &Data,
-        birth_years: [i16; 2],
-        national_team_check: Option<bool>,
-        second_nationality_check: Option<bool>,
-        declared_check: Option<bool>,
-        include_nationalities: &[i32],
-        exclude_nationalities: &[i32],
-        include_clubs_contracted: &[i32],
-        exclude_clubs_contracted: &[i32],
-        include_clubs_playing: &[i32],
-        exclude_clubs_playing: &[i32],
-        include_comps_contracted: &[i32],
-        exclude_comps_contracted: &[i32],
-        include_comps_playing: &[i32],
-        exclude_comps_playing: &[i32],
-        include_nations_contracted: &[i32],
-        exclude_nations_contracted: &[i32],
-        include_nations_playing: &[i32],
-        exclude_nations_playing: &[i32],
-    ) -> bool {
-        return self.has_nationality(include_nationalities, exclude_nationalities)
-        && self.check_national_team(include_nationalities, national_team_check)
-        && self.has_second_nationality(second_nationality_check)
-        && self.has_declared(declared_check)
-        && self.has_given_age(birth_years)
-        && self.check_club_contracted(include_clubs_contracted, exclude_clubs_contracted)
-        && self.check_club_playing(include_clubs_playing, exclude_clubs_playing)
-        && self.check_comp_contracted(data, include_comps_contracted, exclude_comps_contracted)
-        && self.check_comp_playing(data, include_comps_playing, exclude_comps_playing)
-        && self.check_nation_contracted(data, include_nations_contracted, exclude_nations_contracted)
-        && self.check_nation_playing(data, include_nations_playing, exclude_nations_playing)
+    pub fn check_player_filters(&self, data: &Data, filter_settings: &FilterSettings) -> bool {
+        return self.has_nationality(&filter_settings.include_nationalities, &filter_settings.exclude_nationalities)
+        && self.check_national_team(&filter_settings.include_nationalities, filter_settings.national_team_check)
+        && self.has_second_nationality(filter_settings.second_nationality_check)
+        && self.has_declared(filter_settings.declared_check)
+        && self.has_given_age(filter_settings.birth_years)
+        && self.check_club_contracted(&filter_settings.include_clubs_contracted, &filter_settings.exclude_clubs_contracted)
+        && self.check_club_playing(&filter_settings.include_clubs_playing, &filter_settings.exclude_clubs_playing)
+        && self.check_comp_contracted(data, &filter_settings.include_comps_contracted, &filter_settings.exclude_comps_contracted)
+        && self.check_comp_playing(data, &filter_settings.include_comps_playing, &filter_settings.exclude_comps_playing)
+        && self.check_nation_contracted(data, &filter_settings.include_nations_contracted, &filter_settings.exclude_nations_contracted)
+        && self.check_nation_playing(data, &filter_settings.include_nations_playing, &filter_settings.exclude_nations_playing)
     }
 
-    // Check if the person's club contracted matches the filters.
+    /// Check if the person's club contracted matches the filters.
     fn check_nation_contracted(&self, data: &Data, include: &[i32], exclude: &[i32]) -> bool {
         if include.is_empty() && exclude.is_empty() { return true; }
         let nation_id = match self.club_contracted(data) {
@@ -362,7 +341,7 @@ impl Staff {
         return include.is_empty() || include.contains(&nation_id);
     }
 
-    // Check if the person's club contracted matches the filters.
+    /// Check if the person's club contracted matches the filters.
     fn check_nation_playing(&self, data: &Data, include: &[i32], exclude: &[i32]) -> bool {
         if include.is_empty() && exclude.is_empty() { return true; }
         let nation_id = match self.club_playing(data) {
@@ -377,7 +356,7 @@ impl Staff {
         return include.is_empty() || include.contains(&nation_id);
     }
 
-    // Check if the person's club contracted matches the filters.
+    /// Check if the person's club contracted matches the filters.
     fn check_comp_contracted(&self, data: &Data, include: &[i32], exclude: &[i32]) -> bool {
         if include.is_empty() && exclude.is_empty() { return true; }
         let (division_id, reserve_division_id) = match self.club_contracted(data) {
@@ -395,7 +374,7 @@ impl Staff {
         || include.contains(&reserve_division_id);
     }
 
-    // Check if the person's club playing matches the filters.
+    /// Check if the person's club playing matches the filters.
     fn check_comp_playing(&self, data: &Data, include: &[i32], exclude: &[i32]) -> bool {
         if include.is_empty() && exclude.is_empty() { return true; }
         let (division_id, reserve_division_id) = match self.club_playing(data) {
@@ -413,7 +392,7 @@ impl Staff {
         || include.contains(&reserve_division_id);
     }
 
-    // Check if the person's club contracted matches the filters.
+    /// Check if the person's club contracted matches the filters.
     fn check_club_contracted(&self, include: &[i32], exclude: &[i32]) -> bool {
         if exclude.contains(&self.club_contracted_id) {
             return false;
@@ -423,7 +402,7 @@ impl Staff {
         || include.contains(&self.club_contracted_id);
     }
 
-    // Check if the person's club playing matches the filters.
+    /// Check if the person's club playing matches the filters.
     fn check_club_playing(&self, include: &[i32], exclude: &[i32]) -> bool {
         if exclude.contains(&self.club_playing_id) {
             return false;
@@ -433,13 +412,13 @@ impl Staff {
         || include.contains(&self.club_playing_id);
     }
 
-    // Check if the player falls within specified age group.
+    /// Check if the player falls within specified age group.
     fn has_given_age(&self, birth_years: [i16; 2]) -> bool {
         return self.date_of_birth.year >= birth_years[0]
         && self.date_of_birth.year <= birth_years[1];
     }
 
-    // Check if the player can play for one of the national teams of the given nations.
+    /// Check if the player can play for one of the national teams of the given nations.
     fn check_national_team(&self, include_nationalities: &[i32], national_team_check: Option<bool>) -> bool {
         // None means either works.
         if national_team_check.is_none() { return true; }
@@ -449,7 +428,7 @@ impl Staff {
         return (declared.is_none() || include_nationalities.contains(&declared.unwrap())) == national_team_check;
     }
 
-    // Check if the person has the given nationality.
+    /// Check if the person has the given nationality.
     fn has_nationality(&self, include_nationalities: &[i32], exclude_nationalities: &[i32]) -> bool {
         if exclude_nationalities.contains(&self.nation_id)
         || exclude_nationalities.contains(&self.second_nation_id) {
@@ -468,7 +447,7 @@ impl Staff {
         return false;
     }
 
-    // See if the person's second nationality matches filters.
+    /// See if the person's second nationality matches filters.
     fn has_second_nationality(&self, second_nationality_check: Option<bool>) -> bool {
         if second_nationality_check.is_none() { return true; }
         let second_nationality_check = second_nationality_check.unwrap();
@@ -476,7 +455,7 @@ impl Staff {
         return (self.second_nation_id == -1) != second_nationality_check;
     }
 
-    // See if the person's national team declaration matches filters.
+    /// See if the person's national team declaration matches filters.
     fn has_declared(&self, declared_check: Option<bool>) -> bool {
         if declared_check.is_none() { return true; }
         let declared_check = declared_check.unwrap();
@@ -484,15 +463,16 @@ impl Staff {
         return (self.declared_nation == 0) != declared_check;
     }
 
-    // Check if the person's name has no special characters.
+    /// Check if the person's name has no special characters.
     pub fn _has_no_special_characters(&self, data: &Data) -> bool {
         let re = Regex::new(r"^[\w ]+$").unwrap();
         re.is_match(format!("{} {}", self.forename(data), self.surname(data)).as_str())
     }
 
-    // Create an array of player data.
+    /// Create an array of player data.
     pub fn create_player_view(&self, p: Player, data: &Data, headers: &[String], counter: usize) -> views::player::Player {
         let mut player = views::player::Player {
+            visible: true,
             forename: self.forename(data),
             surname: self.surname(data),
             date_of_birth: self.date_of_birth.to_year_month_day(),
@@ -509,7 +489,7 @@ impl Staff {
         return player;
     }
 
-    // Get the dates when the person has the current age.
+    /// Get the dates when the person has the current age.
     pub fn dates_with_this_age(&self) -> (SIDate, SIDate) {
         let min = SIDate::new(self.date_of_birth.year + self.age, self.date_of_birth.day);
         let max = SIDate::new(min.year + 1, min.day - 1);
@@ -517,7 +497,7 @@ impl Staff {
         return (min, max);
     }
 
-    // Get the person's 'score' as a goalkeeper.
+    /// Get the person's 'score' as a goalkeeper.
     pub fn gk_attribute_score(&self, p: &Player) -> usize {
         let x30 = p.agility as usize + p.bravery as usize + self.determination as usize + p.convert_attribute("Glove") as usize
         + p.convert_attribute("Recovery") as usize + p.convert_attribute("Reflexes") as usize;
@@ -537,7 +517,7 @@ impl Staff {
         return x30 * 30 + x20 * 20 + x10 * 10 + x1;
     }
 
-    // Get the person's 'score' as a defender.
+    /// Get the person's 'score' as a defender.
     pub fn d_attribute_score(&self, p: &Player) -> usize {
         let x30 = p.acceleration as usize + p.convert_attribute("Anticipation") as usize + p.bravery as usize
         + p.convert_attribute("Checking") as usize + self.determination as usize + p.convert_attribute("Hitting") as usize
@@ -558,7 +538,7 @@ impl Staff {
         return x30 * 30 + x20 * 20 + x10 * 10 + x1;
     }
 
-    // Get the person's 'score' as a centre forward.
+    /// Get the person's 'score' as a centre forward.
     pub fn c_attribute_score(&self, p: &Player) -> usize {
         let x30 = p.acceleration as usize + p.convert_attribute("Anticipation") as usize
         + p.convert_attribute("Creativity") as usize + self.determination as usize + p.convert_attribute("Faceoffs") as usize
@@ -580,7 +560,7 @@ impl Staff {
         return x30 * 30 + x20 * 20 + x10 * 10 + x1;
     }
 
-    // Get the person's 'score' as a winger.
+    /// Get the person's 'score' as a winger.
     pub fn w_attribute_score(&self, p: &Player) -> usize {
         let x30 = p.acceleration as usize + p.agility as usize + p.convert_attribute("Anticipation") as usize
         + self.determination as usize + p.convert_attribute("Passing") as usize + self.pressure as usize + p.pace as usize
@@ -600,7 +580,7 @@ impl Staff {
         return x30 * 30 + x20 * 20 + x10 * 10 + x1;
     }
 
-    // Get the person's ability as a goalkeeper.
+    /// Get the person's ability as a goalkeeper.
     pub fn gk_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if !p.is_goalie() {
@@ -611,19 +591,19 @@ impl Staff {
         return p.rating(data, score, data.worst_gk, data.best_gk);
     }
 
-    // Get the person's ability as a defender.
+    /// Get the person's ability as a defender.
     fn d_rating(&self, data: &Data, p: &Player) -> f64 {
         let score = self.d_attribute_score(&p);
         return p.rating(data, score, data.worst_d, data.best_d);
     }
 
-    // Get the person's ability as a winger.
+    /// Get the person's ability as a winger.
     fn w_rating(&self, data: &Data, p: &Player) -> f64 {
         let score = self.w_attribute_score(&p);
         return p.rating(data, score, data.worst_w, data.best_w);
     }
 
-    // Get the person's ability as a centre forward.
+    /// Get the person's ability as a centre forward.
     pub fn c_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if p.is_goalie() {
@@ -634,7 +614,7 @@ impl Staff {
         return p.rating(data, score,data.worst_c, data.best_c) * p.position_rating(p.center);
     }
 
-    // Get the person's ability as a left defender.
+    /// Get the person's ability as a left defender.
     pub fn ld_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if p.is_goalie() {
@@ -644,7 +624,7 @@ impl Staff {
         return self.d_rating(data, &p) * p.position_rating(p.left_defence);
     }
 
-    // Get the person's ability as a right defender.
+    /// Get the person's ability as a right defender.
     pub fn rd_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if p.is_goalie() {
@@ -654,7 +634,7 @@ impl Staff {
         return self.d_rating(data, &p) * p.position_rating(p.right_defence);
     }
 
-    // Get the person's ability as a left winger.
+    /// Get the person's ability as a left winger.
     pub fn lw_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if p.is_goalie() {
@@ -664,7 +644,7 @@ impl Staff {
         return self.w_rating(data, &p) * p.position_rating(p.left_wing);
     }
 
-    // Get the person's ability as a right winger.
+    /// Get the person's ability as a right winger.
     pub fn rw_rating(&self, data: &Data) -> f64 {
         let p = self.player_data(data).unwrap();
         if p.is_goalie() {
@@ -672,6 +652,66 @@ impl Staff {
         }
 
         return self.w_rating(data, &p) * p.position_rating(p.right_wing);
+    }
+
+    // Get the person's CA as a goalkeeper.
+    pub fn gk_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if !p.is_goalie() {
+            return -1.0;
+        }
+
+        return p.current_ability as f64;
+    }
+
+    /// Get the person's CA as a left defender.
+    pub fn ld_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if p.is_goalie() {
+            return -1.0;
+        }
+
+        return (p.current_ability as f64) * p.position_rating(p.left_defence);
+    }
+
+    /// Get the person's CA as a right defender.
+    pub fn rd_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if p.is_goalie() {
+            return -1.0;
+        }
+
+        return (p.current_ability as f64) * p.position_rating(p.right_defence);
+    }
+
+    /// Get the person's CA as a left winger.
+    pub fn lw_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if p.is_goalie() {
+            return -1.0;
+        }
+
+        return (p.current_ability as f64) * p.position_rating(p.left_wing);
+    }
+
+    /// Get the person's CA as a centre forward.
+    pub fn c_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if p.is_goalie() {
+            return -1.0;
+        }
+
+        return (p.current_ability as f64) * p.position_rating(p.center);
+    }
+
+    /// Get the person's CA as a right winger.
+    pub fn rw_ca_rating(&self, data: &Data) -> f64 {
+        let p = self.player_data(data).unwrap();
+        if p.is_goalie() {
+            return -1.0;
+        }
+
+        return (p.current_ability as f64) * p.position_rating(p.right_wing);
     }
 
     pub fn _merge_players(

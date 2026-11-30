@@ -1,3 +1,3 @@
-// Data for the frontend.
+/// Data for the frontend.
 
 pub mod player;

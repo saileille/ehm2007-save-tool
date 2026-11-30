@@ -1,4 +1,4 @@
-// Code about attribute research goes here.
+/// Code about attribute research goes here.
 
 pub mod db;
 
@@ -153,7 +153,7 @@ fn _get_staff_hash(data: &Data) -> HashMap<[String; 6], Staff> {
     return staff;
 }
 
-// Write a text and JSON file about the database findings.
+/// Write a text and JSON file about the database findings.
 fn _write_attr_research(folder: &Path, filename: &str, attr_data: &_AttributeData) {
     let mut path_buf = folder.to_path_buf();
     path_buf.push(format!("{filename}.json"));
@@ -201,7 +201,7 @@ fn _sorted_attr_data(data: &_AttributeData) -> String {
     return sorted_data.join("\n");
 }
 
-// Add database-specific attribute data to the main attribute data.
+/// Add database-specific attribute data to the main attribute data.
 fn _add_attr(main: &mut _AttributeData, db: _AttributeData) {
     for (ca, ca_data) in db {
         if !main.contains_key(&ca) {

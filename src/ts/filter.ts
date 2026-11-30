@@ -3,9 +3,54 @@
 import { invoke } from "@tauri-apps/api/core";
 import { fetchPlayers } from "./table";
 
+export type FilterSettings = {
+    birth_years: [number, number],
+    national_team_check: boolean | null,
+    second_nationality_check: boolean | null,
+    declared_check: boolean | null,
+    include_nationalities: number[],
+    exclude_nationalities: number[],
+    include_clubs_contracted: number[],
+    exclude_clubs_contracted: number[],
+    include_clubs_playing: number[],
+    exclude_clubs_playing: number[],
+    include_comps_contracted: number[],
+    exclude_comps_contracted: number[],
+    include_comps_playing: number[],
+    exclude_comps_playing: number[],
+    include_nations_contracted: number[],
+    exclude_nations_contracted: number[],
+    include_nations_playing: number[],
+    exclude_nations_playing: number[],
+}
+
 type IncludeExclude = "Include" | "Exclude";
 
-let FILTER_CACHE = "";
+//let FILTER_CACHE = "";
+
+// Load the filter settings from backend and update the filters.
+const updateFilters = async (filterSettings: FilterSettings) => {
+    updateBirthYearFilter(filterSettings);
+
+    updateRadioButton("can-play-for-country", filterSettings.national_team_check);
+    updateRadioButton("second-nationality", filterSettings.second_nationality_check);
+    updateRadioButton("has-declared", filterSettings.declared_check);
+
+    await addIncludeExcludeFields("Include", "Nationality", filterSettings.include_nationalities);
+    await addIncludeExcludeFields("Exclude", "Nationality", filterSettings.exclude_nationalities);
+    await addIncludeExcludeFields("Include", "Club Contracted", filterSettings.include_clubs_contracted);
+    await addIncludeExcludeFields("Exclude", "Club Contracted", filterSettings.exclude_clubs_contracted);
+    await addIncludeExcludeFields("Include", "Club Playing", filterSettings.include_clubs_playing);
+    await addIncludeExcludeFields("Exclude", "Club Playing", filterSettings.exclude_clubs_playing);
+    await addIncludeExcludeFields("Include", "Competition Contracted", filterSettings.include_comps_contracted);
+    await addIncludeExcludeFields("Exclude", "Competition Contracted", filterSettings.exclude_comps_contracted);
+    await addIncludeExcludeFields("Include", "Competition Playing", filterSettings.include_comps_playing);
+    await addIncludeExcludeFields("Exclude", "Competition Playing", filterSettings.exclude_comps_playing);
+    await addIncludeExcludeFields("Include", "Nation Contracted", filterSettings.include_nations_contracted);
+    await addIncludeExcludeFields("Exclude", "Nation Contracted", filterSettings.exclude_nations_contracted);
+    await addIncludeExcludeFields("Include", "Nation Playing", filterSettings.include_nations_playing);
+    await addIncludeExcludeFields("Exclude", "Nation Playing", filterSettings.exclude_nations_playing);
+};
 
 // Create the filter elements.
 export const createFilterLayer = async (main: HTMLElement, filtersButton: HTMLButtonElement) => {
@@ -74,7 +119,9 @@ export const createFilterLayer = async (main: HTMLElement, filtersButton: HTMLBu
     filterMenu.append(filterContainer, applyFiltersButton);
     main.append(filterMenu, filterEffect);
 
-    FILTER_CACHE = filterContainer.innerHTML;
+    let filterSettings = await invoke("load_filter_settings") as FilterSettings;
+    await updateFilters(filterSettings);
+    //FILTER_CACHE = filterContainer.innerHTML;
 };
 
 // Create a section for search terms to be included.
@@ -83,6 +130,7 @@ const createIncludeExcludeFieldset = (type: IncludeExclude, filterContainer: HTM
 
     const fieldset = document.createElement("fieldset");
     fieldset.className = "filter-category";
+    fieldset.id = `${type}-filter-container`;
     const legend = document.createElement("legend");
     legend.textContent = type;
 
@@ -120,13 +168,45 @@ const createIncludeExcludeFieldset = (type: IncludeExclude, filterContainer: HTM
     filterContainer.appendChild(div);
 };
 
-// Add either include or exclude element.
-const addCriterium = async (type: IncludeExclude, menu: HTMLSelectElement, container: HTMLFieldSetElement) => {
-    const div = document.createElement("div");
-    div.className = "criterium-container";
-
+// Choose the criterium based on what is selected in the menu.
+const chooseCriterium = (menu: HTMLSelectElement): [string, string] => {
     const criterium = menu.value;
     const name = menu.selectedOptions[0].textContent;
+    switch (criterium) {
+        case "nationality":
+            return ["get_nations", name];
+
+        case "club-contracted":
+            return ["get_clubs", name];
+
+        case "club-playing":
+            return ["get_clubs", name];
+
+        case "comp-contracted":
+            return ["get_comps", name];
+
+        case "comp-playing":
+            return ["get_comps", name];
+
+        case "nation-contracted":
+            return ["get_nations", name];
+
+        case "nation-playing":
+            return ["get_nations", name];
+    }
+    return ["", ""];
+}
+
+// Add either include or exclude element.
+const addCriterium = async (type: IncludeExclude, menu: HTMLSelectElement, container: HTMLFieldSetElement): Promise<HTMLSelectElement | undefined> => {
+    const [funcName, name] = chooseCriterium(menu);
+    return autoAddCriterium(type, funcName, name, menu.value, container);
+};
+
+// Add a criterium element without regard for the selection menu.
+const autoAddCriterium = async (type: IncludeExclude, funcName: string, name: string, criterium: string, container: HTMLFieldSetElement): Promise<HTMLSelectElement | undefined> => {
+    const div = document.createElement("div");
+    div.className = "criterium-container";
 
     const typeLowerCase = type.toLowerCase();
 
@@ -140,39 +220,9 @@ const addCriterium = async (type: IncludeExclude, menu: HTMLSelectElement, conta
     const delButton = document.createElement("button");
     delButton.textContent = "Delete";
 
-    let select: HTMLSelectElement | undefined;
-    switch (criterium) {
-        case "nationality":
-            select = await createSelect("get_nations");
-            break;
-
-        case "club-contracted":
-            select = await createSelect("get_clubs");
-            break;
-
-        case "club-playing":
-            select = await createSelect("get_clubs");
-            break;
-
-        case "comp-contracted":
-            select = await createSelect("get_comps");
-            break;
-
-        case "comp-playing":
-            select = await createSelect("get_comps");
-            break;
-
-        case "nation-contracted":
-            select = await createSelect("get_nations");
-            break;
-
-        case "nation-playing":
-            select = await createSelect("get_nations");
-            break;
-    }
-
+    let select = await createSelect(funcName);
     if (select === undefined) {
-        return;
+        return undefined;
     }
 
     select.className = `${typeLowerCase}-${criterium}`;
@@ -189,7 +239,9 @@ const addCriterium = async (type: IncludeExclude, menu: HTMLSelectElement, conta
     div.append(label, select, filter, delButton);
     container.appendChild(div);
     filter.select();
-};
+
+    return select;
+}
 
 // The function for a search filter.
 const searchFilter = (filter: HTMLInputElement, select: HTMLSelectElement) => {
@@ -212,21 +264,20 @@ const searchFilter = (filter: HTMLInputElement, select: HTMLSelectElement) => {
 
 const createSelect = async (fn: string): Promise<HTMLSelectElement> => {
     const select = document.createElement("select");
-    invoke(fn).then((d) => {
-        const data = d as [number, string][];
-        for (const item of data) {
-            const option = document.createElement("option");
-            option.value = item[0].toString();
-            option.textContent = item[1];
-            select.appendChild(option);
-        }
-    });
+    const data = await invoke(fn) as [number, string][];
+    for (const item of data) {
+        const option = document.createElement("option");
+        option.value = item[0].toString();
+        option.textContent = item[1];
+        select.appendChild(option);
+    }
 
     return select;
 };
 
 // Create a radio group with three options.
 const createEitherYesNo = (filterMenu: HTMLFieldSetElement, title: string, name: string) => {
+    //
     const div = document.createElement("div");
     const text = document.createTextNode(title);
 
@@ -273,20 +324,52 @@ const createBirthYearFilter = (filterMenu: HTMLFieldSetElement) => {
     inputEarliest.type = "number";
     inputEarliest.id = "earliest-birth-year";
     inputEarliest.className = "year";
-    inputEarliest.value = "0";
 
     const inputLatest = document.createElement("input");
     inputLatest.type = "number";
     inputLatest.id = "latest-birth-year";
     inputLatest.className = "year";
-    inputLatest.value = "9999";
 
     div.append(label, inputEarliest, document.createTextNode(" - "), inputLatest);
     filterMenu.appendChild(div);
 };
 
+// Update the birth year filters according to the settings.
+const updateBirthYearFilter = (filterSettings: FilterSettings) => {
+    (document.querySelector("#earliest-birth-year") as HTMLInputElement).value = filterSettings.birth_years[0].toString();
+    (document.querySelector("#latest-birth-year") as HTMLInputElement).value = filterSettings.birth_years[1].toString();
+};
+
+// Update the radio buttons.
+const updateRadioButton = (title: string, setting: boolean | null) => {
+    (document.querySelector(`#${title}-yes`) as HTMLInputElement).checked = setting === true;
+    (document.querySelector(`#${title}-no`) as HTMLInputElement).checked = setting === false;
+    (document.querySelector(`#${title}-either`) as HTMLInputElement).checked = setting === null;
+};
+
+// Add include/exclude fields in the filters.
+const addIncludeExcludeFields = async (includeExclude: IncludeExclude, type: string, settings: number[]) => {
+    let container = document.querySelector(`#${includeExclude}-filter-container`) as HTMLFieldSetElement;
+    let data: { [id: string]: string } = {
+        "Nationality": "get_nations",
+        "Club Contracted": "get_clubs",
+        "Club Playing": "get_clubs",
+        "Competition Contracted": "get_comps",
+        "Competition Playing": "get_comps",
+        "Nation Contracted": "get_nations",
+        "Nation Playing": "get_nations",
+    };
+
+    let typeConverted = type.toLowerCase().replace(" ", "-").replace("competition", "comp");
+    for (const id of settings) {
+        let element = await autoAddCriterium(includeExclude, data[type], type, typeConverted, container) as HTMLSelectElement;
+        element.value = id.toString();
+    }
+}
+
+
 // Get undefined, true or false from a three-option radio group.
-const getEitherYesNo = (name: string): boolean | undefined => {
+const getEitherYesNo = (name: string): boolean | null => {
     if ((document.getElementById(`${name}-yes`) as HTMLInputElement).checked) {
         return true;
     }
@@ -295,119 +378,101 @@ const getEitherYesNo = (name: string): boolean | undefined => {
         return false;
     }
 
-    return undefined;
+    return null;
 };
 
 // Apply the filters.
 export const applyFilters = async () => {
-    const birthYears: [number, number] = [
-        Number((document.getElementById("earliest-birth-year") as HTMLInputElement).value),
-        Number((document.getElementById("latest-birth-year") as HTMLInputElement).value),
-    ];
+    let filterSettings: FilterSettings = {
+        birth_years: [
+            Number((document.getElementById("earliest-birth-year") as HTMLInputElement).value),
+            Number((document.getElementById("latest-birth-year") as HTMLInputElement).value),
+        ],
+        national_team_check: getEitherYesNo("can-play-for-country"),
+        second_nationality_check: getEitherYesNo("second-nationality"),
+        declared_check: getEitherYesNo("has-declared"),
+        include_nationalities: [],
+        exclude_nationalities: [],
+        include_clubs_contracted: [],
+        exclude_clubs_contracted: [],
+        include_clubs_playing: [],
+        exclude_clubs_playing: [],
+        include_comps_contracted: [],
+        exclude_comps_contracted: [],
+        include_comps_playing: [],
+        exclude_comps_playing: [],
+        include_nations_contracted: [],
+        exclude_nations_contracted: [],
+        include_nations_playing: [],
+        exclude_nations_playing: [],
+    };
 
-    const nationalTeamCheck = getEitherYesNo("can-play-for-country");
-    const secondNationalityCheck = getEitherYesNo("second-nationality");
-    const declaredCheck = getEitherYesNo("has-declared");
-
-    const includeNationalities = [];
     for (const element of document.getElementsByClassName("include-nationality")) {
-        includeNationalities.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_nationalities.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeNationalities = [];
     for (const element of document.getElementsByClassName("exclude-nationality")) {
-        excludeNationalities.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_nationalities.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeClubsContracted = [];
     for (const element of document.getElementsByClassName("include-club-contracted")) {
-        includeClubsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_clubs_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeClubsContracted = [];
     for (const element of document.getElementsByClassName("exclude-club-contracted")) {
-        excludeClubsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_clubs_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeClubsPlaying = [];
     for (const element of document.getElementsByClassName("include-club-playing")) {
-        includeClubsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_clubs_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeClubsPlaying = [];
     for (const element of document.getElementsByClassName("exclude-club-playing")) {
-        excludeClubsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_clubs_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeCompsContracted = [];
     for (const element of document.getElementsByClassName("include-comp-contracted")) {
-        includeCompsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_comps_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeCompsContracted = [];
     for (const element of document.getElementsByClassName("exclude-comp-contracted")) {
-        excludeCompsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_comps_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeCompsPlaying = [];
     for (const element of document.getElementsByClassName("include-comp-playing")) {
-        includeCompsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_comps_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeCompsPlaying = [];
     for (const element of document.getElementsByClassName("exclude-comp-playing")) {
-        excludeCompsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_comps_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeNationsContracted = [];
     for (const element of document.getElementsByClassName("include-nation-contracted")) {
-        includeNationsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_nations_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeNationsContracted = [];
     for (const element of document.getElementsByClassName("exclude-nation-contracted")) {
-        excludeNationsContracted.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_nations_contracted.push(Number((element as HTMLSelectElement).value));
     }
 
-    const includeNationsPlaying = [];
     for (const element of document.getElementsByClassName("include-nation-playing")) {
-        includeNationsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.include_nations_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    const excludeNationsPlaying = [];
     for (const element of document.getElementsByClassName("exclude-nation-playing")) {
-        excludeNationsPlaying.push(Number((element as HTMLSelectElement).value));
+        filterSettings.exclude_nations_playing.push(Number((element as HTMLSelectElement).value));
     }
 
-    await fetchPlayers(
-        birthYears,
-        nationalTeamCheck,
-        secondNationalityCheck,
-        declaredCheck,
-        includeNationalities,
-        excludeNationalities,
-        includeClubsContracted,
-        excludeClubsContracted,
-        includeClubsPlaying,
-        excludeClubsPlaying,
-        includeCompsContracted,
-        excludeCompsContracted,
-        includeCompsPlaying,
-        excludeCompsPlaying,
-        includeNationsContracted,
-        excludeNationsContracted,
-        includeNationsPlaying,
-        excludeNationsPlaying,
-    );
+    await fetchPlayers(filterSettings);
 
     // Re-enable the scrollbar.
     document.body.style.overflow = "";
 }
 
-const onApplyFiltersButtonClick = (filterMenu: HTMLDivElement, filterEffect: HTMLDivElement, filterContainer: HTMLDivElement) => {
+const onApplyFiltersButtonClick = (filterMenu: HTMLDivElement, filterEffect: HTMLDivElement, _filterContainer: HTMLDivElement) => {
     applyFilters();
 
-    FILTER_CACHE = filterContainer.innerHTML;
+    //FILTER_CACHE = filterContainer.innerHTML;
     filterMenu.style.display = "none";
     filterEffect.style.display = "none";
 

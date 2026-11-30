@@ -76,7 +76,6 @@ const createPlayerView = async () => {
 
 const createSortingScripts = () => {
     const tr = document.getElementById("headers") as HTMLTableRowElement;
-
     for (let i = 0; i < tr.children.length; i++) {
         const child = tr.children[i] as HTMLTableCellElement;
         child.onclick = () => {

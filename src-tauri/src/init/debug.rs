@@ -1,10 +1,10 @@
-// Methods that help where to look in order to expand the attribute range.
+/// Methods that help where to look in order to expand the attribute range.
 
 use std::{fs::File, io::Write};
 
 use crate::data::{self, Data, staff::Staff};
 
-// Make sure players have no unknown values.
+/// Make sure players have no unknown values.
 pub fn _check_players(save: &mut Data) {
     let mut log = Vec::from([
         "CA;Value;Name;Forename;Surname;Age;Birthplace;Nation;Second Nation;Club Contracted;Club Playing".to_string()
@@ -81,7 +81,7 @@ pub fn _check_players(save: &mut Data) {
     file.write_all(log.join("\n").as_bytes()).unwrap();
 }
 
-// Assign the attribute to the player.
+/// Assign the attribute to the player.
 fn _give_attribute(p: &mut data::player::Player, attribute: &mut i16, attr_name: &str) {
     let attr = match attr_name {
         "Anticipation" => &mut p.anticipation_raw,
@@ -106,7 +106,7 @@ fn _give_attribute(p: &mut data::player::Player, attribute: &mut i16, attr_name:
     *attribute += 1;
 }
 
-// Debug information about the player and one of his attributes.
+/// Debug information about the player and one of his attributes.
 pub struct _Player {
     forename: String,
     surname: String,
